@@ -21,9 +21,9 @@
   I'll watch them with my Anvil Eyes, and with those eyes, I'll analyze.
 </em></p>
 
-A UCI chess engine written in Rust, with an NNUE evaluation trained only on its own
-self-play games. Anvil has no GUI; use it from any UCI interface (Cute Chess, Arena,
-Banksia, fastchess, ...).
+A UCI chess engine written in Rust, with an NNUE evaluation trained on its own self-play
+games (the very first net was bootstrapped from Stockfish labels, see [The net](#the-net)).
+Anvil has no GUI; use it from any UCI interface (Cute Chess, Arena, Banksia, fastchess, ...).
 
 ## Features
 
@@ -147,8 +147,7 @@ Non-standard commands:
 
 The net in `src/eval/net.nnue` is trained with
 [bullet](https://github.com/jw1912/bullet) on 3.6 billion deduplicated positions from
-Anvil's own self-play games, labelled with its own search scores and game results. No
-other engine's data or evals are used.
+Anvil's own self-play games, labelled with its own search scores and game results.
 
 - `tools/train/anvil_dense.rs` is the bullet training config of the current net, trained
   for 800 superbatches with `ANVIL_WDL=0.5` (half game result, half search score).
@@ -172,6 +171,21 @@ Any sample gives the same evals; only the same sample gives the same bytes.
 
 A different hidden width or output bucket count also needs `N_HIDDEN` / `N_BUCKETS` in
 `src/eval/params.rs`.
+
+### Where it came from
+
+The family tree isn't quite as clean as "own self-play" makes it sound. Anvil's very
+first net was bootstrapped from Stockfish labels, and a pretty weak one at that: just 63M
+positions. Every net since has been trained only on Anvil's own games, but each one played
+the games for the next, so the current net still descends from that Stockfish-flavoured
+start.
+
+I'm working on cutting that last thread: a new line of nets grown from scratch, starting
+from a hand-written eval tuned only on its own games, with no outside data at any step.
+It's going great by every measure except the one that counts. The new nets have twice the
+data and labels from a search about 300 Elo stronger, and they still lose to the old net.
+The old net doesn't care how good the new one looks on paper. I'm closing in on why, and
+its days are numbered. Probably.
 
 ## Layout
 
