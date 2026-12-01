@@ -34,6 +34,10 @@ pub(super) struct SearchCtx {
     pub(super) cont: ContHist,
     /// The (piece, to) move that led into each ply.
     pub(super) played: [Option<(u8, u8)>; MAX_PLY],
+    /// The node at this ply was reached along the previous iteration's PV (for IIR).
+    pub(super) follow_pv: [bool; MAX_PLY + 1],
+    /// The last completed iteration's PV, from the root.
+    pub(super) last_pv: Vec<Move>,
     /// Static eval at each ply of the current path; None when in check.
     pub(super) evals: [Option<i32>; MAX_PLY],
     /// Raw eval of a child the parent already evaluated for LMR, keyed by hash, so the child skips it.
@@ -80,6 +84,8 @@ impl SearchCtx {
             defended: [(0, 0); MAX_PLY + 1],
             cont: ContHist::new(),
             played: [None; MAX_PLY],
+            follow_pv: [false; MAX_PLY + 1],
+            last_pv: Vec::with_capacity(MAX_PLY),
             evals: [None; MAX_PLY],
             child_eval: None,
             child_check: None,
@@ -116,6 +122,9 @@ impl SearchCtx {
         self.seldepth = 0;
         self.pv_len = [0; MAX_PLY + 1];
         self.played = [None; MAX_PLY];
+        self.follow_pv = [false; MAX_PLY + 1];
+        self.follow_pv[0] = true;
+        self.last_pv.clear();
         self.evals = [None; MAX_PLY];
         self.child_eval = None;
         self.child_check = None;

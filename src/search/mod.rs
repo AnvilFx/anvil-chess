@@ -317,6 +317,7 @@ fn run_search(
                 tt_line = pv_from_tt(board, mv, tt, d as usize);
                 &tt_line[..]
             };
+            let pv_copy = pv.to_vec();
             best_report = without_optimism(board, pv, s, ctx.optimism[board.side_to_move.idx()]);
             if let Some(report) = on_iter.as_mut() {
                 report(&IterInfo {
@@ -330,6 +331,7 @@ fn run_search(
                     lower_bound,
                 });
             }
+            ctx.last_pv = pv_copy;
         }
 
         if !fixed_time && limits.soft_ms != u64::MAX && best_score.abs() >= MATE_THRESHOLD && bm_stability >= 2 {

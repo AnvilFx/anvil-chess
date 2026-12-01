@@ -228,6 +228,7 @@ pub(super) fn search_root(
         let move_key = piece_key(board, m);
         let undo = board.make_move(m);
         ctx.played[1] = Some(move_key);
+        ctx.follow_pv[1] = ctx.last_pv.first() == Some(&m);
         ctx.accs.push_after(board, m, &undo);
         ctx.hashes.push(root_hash);
         let mut score;
@@ -431,6 +432,7 @@ pub(super) fn negamax(
             ctx.accs.push_null();
             if ply_us + 1 < MAX_PLY {
                 ctx.played[ply_us + 1] = None;
+                ctx.follow_pv[ply_us + 1] = false;
             }
             ctx.hashes.push(hash);
             let floor = std::mem::replace(&mut ctx.rep_floor, ctx.hashes.len());
@@ -451,6 +453,21 @@ pub(super) fn negamax(
         }
     }
     let depth = depth - near_null as u32;
+
+    // Internal iterative reduction: a PV or cut node with no TT move, or with a much shallower TT entry,
+    // was never searched well at this depth, so search it a ply shallower. Nodes on the previous
+    // iteration's PV keep their depth. (Stockfish 19's form plus the shallow-entry rule; 2026-11-28
+    // +7.9 +- 5.9 and +3.3 +- 4.2 at 10+0.1 vs 3.15.5, the old all-node IIR was removed in 3.15.2.)
+    let depth = if excluded.is_none()
+        && (pv_node || cut_node)
+        && depth >= p.iir_min_depth as u32
+        && (tt_move.is_none() || tt_depth + (p.iir_tt_gap as u32) < depth)
+        && !ctx.follow_pv[ply_us]
+    {
+        depth - 1
+    } else {
+        depth
+    };
 
     // ProbCut: a capture that clears beta by a margin at reduced depth very likely refutes this node.
     let pc_beta = beta + p.probcut_margin;
@@ -480,6 +497,7 @@ pub(super) fn negamax(
             tt.prefetch(board.hash);
             if ply_us + 1 < MAX_PLY {
                 ctx.played[ply_us + 1] = Some(key);
+                ctx.follow_pv[ply_us + 1] = false;
             }
             ctx.accs.push_after(board, m, &undo);
             ctx.hashes.push(hash);
@@ -639,6 +657,7 @@ pub(super) fn negamax(
         ctx.prefetch_eval(board.hash);
         if ply_us + 1 < MAX_PLY {
             ctx.played[ply_us + 1] = Some(move_key);
+            ctx.follow_pv[ply_us + 1] = ctx.follow_pv[ply_us] && ctx.last_pv.get(ply_us) == Some(&m);
         }
         ctx.accs.push_after(board, m, &undo);
         ctx.hashes.push(hash);
