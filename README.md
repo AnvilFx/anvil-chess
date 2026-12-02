@@ -221,3 +221,5 @@ cargo test --release
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
 [MIT license](LICENSE-MIT), at your option.
+
+LLM assistance is used for writing and debugging code.
